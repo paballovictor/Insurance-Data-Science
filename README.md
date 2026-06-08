@@ -1,437 +1,414 @@
-# Credit Fraud Detector
+````markdown
+# Insurance Data Science Project
 
 ## Project Overview
 
-This project builds a machine learning workflow for detecting fraudulent credit card transactions. The main challenge is that the dataset is highly imbalanced, meaning that almost all transactions are normal and only a very small fraction are fraudulent.
+This project applies a complete data science workflow to an insurance claims dataset. The aim is to predict the total claim amount for motor insurance policyholders using a combination of statistical, machine learning, and actuarial modelling approaches.
 
-The notebook demonstrates why imbalance is a problem, how to rebalance the data, how to train different classifiers, and how to evaluate the models using metrics that are more meaningful than accuracy alone.
+The project uses the `freMTPL` motor third-party liability insurance dataset. The workflow includes data loading, merging, cleaning, feature engineering, exploratory data analysis, preprocessing, feature selection, model training, hyperparameter tuning, prediction, and model evaluation.
 
-The project compares:
+The main target variable is:
 
-- Random undersampling
-- SMOTE oversampling
-- Logistic Regression
-- K-Nearest Neighbors
-- Support Vector Classifier
-- Decision Tree Classifier
-- Neural Network models
+```text
+ClaimAmount
+````
+
+This represents the total amount of claims paid for each policyholder.
+
+---
+
+## Project Objective
+
+The main objective of this project is to build regression models that can predict insurance claim amounts from policyholder and vehicle risk characteristics.
+
+The project compares several regression models and selects the best model based on validation performance.
+
+The models considered are:
+
+* Random Forest Regression
+* Poisson Generalised Linear Model
+* Tweedie Generalised Linear Model
+* XGBoost Regression
+
+The final model comparison is based on Mean Absolute Error.
 
 ---
 
 ## Dataset Description
 
-The dataset contains credit card transaction records. Due to privacy reasons, most features are anonymized and represented as principal components:
+The project uses two insurance datasets:
 
-- `V1` to `V28`: PCA-transformed transaction features
-- `Time`: Time elapsed between transactions
-- `Amount`: Transaction amount
-- `Class`: Target label
+* `MTPLfreq`
+* `MTPLsev`
 
-The target column is:
+These datasets are merged together using the policyholder identifier.
 
-| Class | Meaning |
-|---|---|
-| 0 | No Fraud |
-| 1 | Fraud |
+The final merged dataset contains the following columns:
 
-The dataset contains:
+| Column        | Description                                   |
+| ------------- | --------------------------------------------- |
+| `ClaimNb`     | Number of claims made by the policyholder     |
+| `Exposure`    | Policy exposure period                        |
+| `Power`       | Vehicle power category                        |
+| `CarAge`      | Age of the insured vehicle                    |
+| `DriverAge`   | Age of the policyholder                       |
+| `Brand`       | Brand category of the vehicle                 |
+| `Gas`         | Fuel type of the vehicle                      |
+| `Region`      | Region of the policyholder                    |
+| `Density`     | Population density of the policyholder's area |
+| `ClaimAmount` | Total claim amount paid                       |
 
-| Class | Percentage |
-|---|---:|
-| No Fraud | 99.83% |
-| Fraud | 0.17% |
-
-This shows that the dataset is extremely imbalanced.
-
----
-
-## Problem Statement
-
-The main problem is that a normal classifier can appear to perform well by simply predicting almost every transaction as non-fraud.
-
-For example, since 99.83% of transactions are non-fraud, a model could get very high accuracy while still failing to detect most fraud cases.
-
-Therefore, this project focuses on improving fraud detection by using resampling methods and evaluating the model with better metrics such as:
-
-- Precision
-- Recall
-- F1-score
-- ROC AUC
-- Precision-recall score
-- Confusion matrix
+The dataset contains both numerical and categorical variables.
 
 ---
 
-## Project Goals
+## Key Dataset Observation
 
-The goals of this notebook are:
+A major feature of the dataset is that most policyholders did not make a claim.
 
-1. Explore the credit card fraud dataset.
-2. Understand the effect of class imbalance.
-3. Scale the `Time` and `Amount` columns.
-4. Create a balanced dataset using random undersampling.
-5. Study correlations between features and fraud.
-6. Remove outliers from important fraud-related features.
-7. Train multiple classifiers.
-8. Compare undersampling and SMOTE oversampling.
-9. Test neural networks on undersampled and oversampled data.
-10. Evaluate the models using suitable fraud-detection metrics.
+The notebook shows that:
+
+```text
+96.28% of policyholders have not made any claims.
+```
+
+This means that the `ClaimAmount` distribution has:
+
+* A large spike at zero
+* A long right tail for positive claim amounts
+* Strong skewness caused by a small number of large claims
+
+This is important because the model needs to handle both zero claim amounts and positive claim severities.
+
+---
+
+## Project Workflow
+
+The notebook follows these main steps:
+
+1. Import and merge the insurance datasets.
+2. Understand the columns and data types.
+3. Create additional insurance features.
+4. Check for possible data leakage.
+5. Split the dataset into training and validation sets.
+6. Encode categorical variables.
+7. Scale numerical variables.
+8. Explore the dataset using descriptive statistics and visualisations.
+9. Perform feature selection using L1 regularisation.
+10. Define regression models.
+11. Tune model hyperparameters using cross-validation.
+12. Train the optimised models.
+13. Generate predictions.
+14. Evaluate model performance using Mean Absolute Error.
+15. Identify areas for future improvement.
+
+---
+
+## Feature Engineering
+
+Two additional features are created:
+
+| Feature     | Meaning                                                                |
+| ----------- | ---------------------------------------------------------------------- |
+| `ClaimFreq` | Claim frequency, calculated as `ClaimNb / Exposure`                    |
+| `ClaimSev`  | Claim severity, calculated using claim amount and exposure information |
+
+The notebook discusses that `ClaimSev` should not be used as a predictor because it depends on the target variable, `ClaimAmount`.
+
+Using it would introduce target leakage.
+
+---
+
+## Data Leakage Considerations
+
+The project carefully considers possible sources of data leakage.
+
+The main issue discussed is target leakage.
+
+Since `ClaimSev` is derived from `ClaimAmount`, it would not be available at prediction time. Therefore, it is removed from the model features.
+
+The notebook also discusses train-test contamination and avoids this by splitting the data before model evaluation.
 
 ---
 
 ## Data Preprocessing
 
-The notebook first scales the `Time` and `Amount` columns using `RobustScaler`.
+The preprocessing steps include categorical encoding and feature scaling.
 
-This is done because the other features are already scaled, while `Time` and `Amount` are not.
+### Categorical Encoding
 
-The original columns are replaced with:
+The dataset contains categorical variables such as:
 
-- `scaled_amount`
-- `scaled_time`
+* `Power`
+* `Brand`
+* `Gas`
+* `Region`
 
-The notebook also confirms that the dataset has no missing values.
+These are converted into numerical form using:
 
----
+* Label encoding
+* One-hot encoding
 
-## Handling Class Imbalance
+### Scaling
 
-Since fraud cases are rare, the notebook applies two main imbalance-handling methods:
+The numerical features are normalised using Min-Max scaling.
 
-1. Random undersampling
-2. SMOTE oversampling
-
----
-
-## Random Undersampling
-
-Random undersampling creates a balanced dataset by reducing the number of majority-class samples.
-
-The dataset contains 492 fraud cases, so the notebook selects:
-
-- 492 fraud transactions
-- 492 non-fraud transactions
-
-This creates a balanced dataset with:
-
-| Class | Proportion |
-|---|---:|
-| No Fraud | 50% |
-| Fraud | 50% |
-
-This makes it easier for the models to learn patterns associated with fraud.
-
-However, undersampling also removes many normal transactions, which means useful information may be lost.
+This ensures that all features are placed on a similar numerical scale before modelling.
 
 ---
 
-## Correlation Analysis
+## Exploratory Data Analysis
 
-After creating the balanced dataset, the notebook studies feature correlations with the target variable.
+The notebook explores relationships between the target variables and the input features.
 
-### Features Negatively Correlated with Fraud
+Some important observations include:
 
-These features tend to have lower values for fraud cases:
+* Most policyholders have zero claims.
+* Claim frequency tends to decrease as car age increases.
+* Claim frequency also tends to decrease as driver age increases.
+* Claim amount tends to be higher among younger drivers.
+* Claim amount and claim severity show strong right-skewness.
+* Population density shows a negative relationship with claim frequency and claim amount.
+* Vehicle brand and fuel type do not show a clear direct relationship with claim amount.
 
-- `V17`
-- `V14`
-- `V12`
-- `V10`
-
-### Features Positively Correlated with Fraud
-
-These features tend to have higher values for fraud cases:
-
-- `V2`
-- `V4`
-- `V11`
-- `V19`
-
-This analysis helps identify which features are most important for distinguishing fraud from non-fraud transactions.
+The exploratory analysis confirms that insurance claim modelling is difficult because the target distribution is heavily skewed and contains many zero values.
 
 ---
 
-## Outlier Removal
+## Feature Selection
 
-The notebook removes extreme outliers from important fraud-related features using the interquartile range method.
+The notebook applies L1 regularisation using Lasso regression.
 
-Outlier removal is applied mainly to:
+L1 regularisation helps reduce the number of features by shrinking less useful feature coefficients to zero.
 
-- `V14`
-- `V12`
-- `V10`
+This is used to select a smaller set of useful predictors before fitting the final models.
 
-This step helps reduce noise in the balanced dataset and improves the quality of the training data.
-
----
-
-## Dimensionality Reduction
-
-The notebook also uses dimensionality reduction techniques to visualize the data in lower dimensions.
-
-The main method discussed is:
-
-- t-SNE
-
-This helps show whether fraud and non-fraud transactions form separable clusters after resampling.
+The selected features include numerical risk factors and encoded categorical variables.
 
 ---
 
 ## Models Used
 
-The notebook trains and compares the following classifiers:
+The project compares four regression models.
 
-| Model |
-|---|
-| Logistic Regression |
-| K-Nearest Neighbors |
-| Support Vector Classifier |
-| Decision Tree Classifier |
+### 1. Random Forest Regressor
 
-The models are trained on the balanced undersampled dataset and evaluated using cross-validation.
+Random Forest Regression uses multiple decision trees and averages their predictions.
 
----
+This helps reduce overfitting compared with a single decision tree.
 
-## Classifier Cross-Validation Results
+### 2. Poisson Regressor
 
-The first cross-validation results are:
+Poisson Regression is a Generalised Linear Model.
 
-| Classifier | Training Accuracy |
-|---|---:|
-| Logistic Regression | 95% |
-| K-Nearest Neighbors | 93% |
-| Support Vector Classifier | 92% |
-| Decision Tree Classifier | 88% |
+It is used because insurance claims often involve count-like behaviour and non-normal target distributions.
 
-After further cross-validation, the reported scores are:
+### 3. Tweedie Regressor
 
-| Classifier | Cross-Validation Score |
-|---|---:|
-| Logistic Regression | 94.05% |
-| K-Nearest Neighbors | 92.73% |
-| Support Vector Classifier | 93.79% |
-| Decision Tree Classifier | 91.41% |
+Tweedie Regression is especially useful for insurance claim modelling because it can represent a compound Poisson-Gamma distribution.
 
-Logistic Regression performs very well and is investigated further in the notebook.
+This is useful because the claim amount distribution contains:
+
+* Many zero values
+* Positive continuous claim amounts
+* A long right tail
+
+### 4. XGBoost Regressor
+
+XGBoost is a gradient boosting model based on decision trees.
+
+It is powerful for tabular data and can capture complex non-linear relationships between risk features and claim amounts.
 
 ---
 
-## ROC AUC Results
+## Hyperparameter Tuning
 
-The ROC AUC scores for the models are:
+The notebook uses 5-fold cross-validation to tune one important hyperparameter for each model.
 
-| Classifier | ROC AUC |
-|---|---:|
-| Logistic Regression | 0.980 |
-| K-Nearest Neighbors | 0.925 |
-| Support Vector Classifier | 0.975 |
-| Decision Tree Classifier | 0.917 |
+| Model                   | Tuned Hyperparameter |
+| ----------------------- | -------------------- |
+| Random Forest Regressor | `n_estimators`       |
+| Poisson Regressor       | `alpha`              |
+| Tweedie Regressor       | `alpha`              |
+| XGBoost Regressor       | `n_estimators`       |
 
-Logistic Regression gives the strongest ROC AUC score among the tested models.
+The best hyperparameters found were:
 
----
-
-## Logistic Regression Results
-
-The notebook gives a deeper look into the Logistic Regression model.
-
-On the undersampled training data, the model gives:
-
-| Metric | Score |
-|---|---:|
-| Recall | 0.90 |
-| Precision | 0.76 |
-| F1-score | 0.82 |
-| Accuracy | 0.81 |
-
-However, the notebook notes that overfitting can be a problem when the model is evaluated only on the undersampled data.
+| Model                   | Best Hyperparameter Value |
+| ----------------------- | ------------------------: |
+| Random Forest Regressor |      `n_estimators = 700` |
+| Poisson Regressor       |             `alpha = 0.8` |
+| Tweedie Regressor       |            `alpha = 0.04` |
+| XGBoost Regressor       |       `n_estimators = 40` |
 
 ---
 
-## Undersampling Precision-Recall Result
+## Model Evaluation Metric
 
-When the undersampled model is evaluated using the original imbalanced test set, the average precision-recall score is:
+The models are evaluated using Mean Absolute Error.
 
-| Method | Average Precision-Recall Score |
-|---|---:|
-| Random Undersampling | 0.03 |
+Mean Absolute Error is defined as:
 
-This shows that although undersampling may look good on a balanced test set, it does not perform as well on the original imbalanced distribution.
+```text
+MAE = average absolute difference between true and predicted claim amounts
+```
 
----
+MAE is used because the claim amount distribution contains large outliers. Compared with RMSE, MAE is less sensitive to very large errors.
 
-## SMOTE Oversampling
-
-SMOTE stands for Synthetic Minority Oversampling Technique.
-
-Instead of deleting many non-fraud examples, SMOTE creates synthetic fraud examples to balance the training dataset.
-
-This allows the model to learn from more of the original majority-class data while also having enough minority-class examples.
+This makes it a suitable metric for this insurance dataset, where most policyholders have zero claims but a small number have large claim amounts.
 
 ---
 
-## SMOTE Logistic Regression Results
+## Model Results
 
-The Logistic Regression model trained using SMOTE gives the following result:
+The final validation MAE scores are:
 
-| Metric | Score |
-|---|---:|
-| Accuracy | 0.969 |
-| Precision | 0.065 |
-| Recall | 0.911 |
-| F1-score | 0.121 |
+| Model                   | Mean Absolute Error |
+| ----------------------- | ------------------: |
+| Random Forest Regressor |               95.02 |
+| Poisson GLM             |              119.48 |
+| Tweedie GLM             |               78.00 |
+| XGBoost Regressor       |               57.40 |
 
-The classification report on the original test set gives:
+The best-performing model is:
 
-| Class | Precision | Recall | F1-score | Support |
-|---|---:|---:|---:|---:|
-| No Fraud | 1.00 | 0.99 | 0.99 | 56863 |
-| Fraud | 0.10 | 0.86 | 0.19 | 98 |
+```text
+XGBoost Regressor
+```
 
-The SMOTE model detects most fraud cases, but the fraud precision is still low. This means that some normal transactions are incorrectly classified as fraud.
+with the lowest MAE:
 
----
-
-## SMOTE Precision-Recall Result
-
-The average precision-recall score using SMOTE is:
-
-| Method | Average Precision-Recall Score |
-|---|---:|
-| SMOTE Oversampling | 0.75 |
-
-This is much better than the undersampling precision-recall score of 0.03.
-
----
-
-## Final Logistic Regression Comparison
-
-The notebook compares Logistic Regression using undersampling and SMOTE.
-
-| Technique | Score |
-|---|---:|
-| Random Undersampling | 0.942105 |
-| Oversampling with SMOTE | 0.987079 |
-
-SMOTE gives the higher final score.
-
-However, the notebook also makes it clear that accuracy alone should not be trusted for imbalanced classification problems.
-
----
-
-## Classification Reports on the Balanced Test Set
-
-The notebook also evaluates the models on the balanced undersampled test set.
-
-### Logistic Regression
-
-| Class | Precision | Recall | F1-score |
-|---|---:|---:|---:|
-| No Fraud | 0.90 | 0.99 | 0.94 |
-| Fraud | 0.99 | 0.90 | 0.94 |
-
-Accuracy: **0.94**
-
-### K-Nearest Neighbors
-
-| Class | Precision | Recall | F1-score |
-|---|---:|---:|---:|
-| No Fraud | 0.87 | 1.00 | 0.93 |
-| Fraud | 1.00 | 0.86 | 0.92 |
-
-Accuracy: **0.93**
-
-### Support Vector Classifier
-
-| Class | Precision | Recall | F1-score |
-|---|---:|---:|---:|
-| No Fraud | 0.88 | 0.99 | 0.93 |
-| Fraud | 0.99 | 0.88 | 0.93 |
-
-Accuracy: **0.93**
-
-### Decision Tree Classifier
-
-| Class | Precision | Recall | F1-score |
-|---|---:|---:|---:|
-| No Fraud | 0.87 | 0.99 | 0.93 |
-| Fraud | 0.99 | 0.87 | 0.92 |
-
-Accuracy: **0.93**
-
----
-
-## Neural Network Models
-
-The notebook also tests neural networks using:
-
-1. Random undersampled data
-2. SMOTE oversampled data
-
-A simple neural network is used with:
-
-- Input layer
-- One hidden layer
-- Output layer
-- Softmax classification
-
----
-
-## Neural Network with Random Undersampling
-
-The confusion matrix for the neural network trained on undersampled data is:
-
-| Actual / Predicted | No Fraud | Fraud |
-|---|---:|---:|
-| No Fraud | 55,148 | 1,715 |
-| Fraud | 8 | 90 |
-
-This model detects most fraud cases, but it produces many false positives.
-
-That means many normal transactions are incorrectly classified as fraud.
-
----
-
-## Neural Network with SMOTE
-
-The confusion matrix for the neural network trained on SMOTE data is:
-
-| Actual / Predicted | No Fraud | Fraud |
-|---|---:|---:|
-| No Fraud | 56,851 | 12 |
-| Fraud | 33 | 65 |
-
-This model produces far fewer false positives than the undersampled neural network.
-
-However, it misses more fraud cases.
+```text
+57.40
+```
 
 ---
 
 ## Main Findings
 
-The main findings from the notebook are:
+The main findings from the project are:
 
-1. The credit card fraud dataset is extremely imbalanced.
-2. Fraud represents only 0.17% of the dataset.
-3. Accuracy is not a reliable metric for this problem.
-4. Random undersampling creates a balanced dataset but removes many useful majority-class examples.
-5. SMOTE balances the dataset by creating synthetic fraud examples.
-6. Logistic Regression performs strongly compared with the other classical classifiers.
-7. Logistic Regression achieved a ROC AUC score of about 0.980 on the undersampled training setup.
-8. The average precision-recall score improved from 0.03 with undersampling to 0.75 with SMOTE.
-9. SMOTE gave a better final score than random undersampling.
-10. Neural networks show a trade-off between fraud recall and false positives.
-11. The best method depends on whether the priority is catching more fraud cases or reducing false fraud alerts.
+1. The insurance dataset is strongly zero-inflated, with 96.28% of policyholders having no claims.
+2. Claim amount is highly right-skewed because only a small number of policyholders make large claims.
+3. Data leakage must be handled carefully, especially for variables derived from the target.
+4. L1 regularisation helps reduce the number of features used in modelling.
+5. Tweedie Regression is suitable for insurance loss modelling because it can handle zero values and positive continuous claim amounts.
+6. XGBoost gave the best prediction performance among the tested models.
+7. The final XGBoost model achieved the lowest MAE of approximately 57.40.
+8. Tree-based machine learning methods performed better than the tested GLM approaches on this validation set.
 
 ---
 
 ## Conclusion
 
-This notebook shows that class imbalance is one of the biggest challenges in credit card fraud detection.
+This project demonstrates how data science and machine learning can be applied to insurance claim prediction.
 
-Random undersampling helps the model learn fraud patterns, but it removes many normal transactions. SMOTE is more effective because it creates synthetic fraud examples while keeping more information from the original dataset.
+The notebook shows a full workflow from raw insurance data to final model evaluation. It also highlights important actuarial modelling challenges, such as zero-inflated claim distributions, skewed claim amounts, data leakage, and the need for suitable evaluation metrics.
 
-The best overall result in the notebook comes from Logistic Regression with SMOTE oversampling, which gives a final score of approximately:
+Among the tested models, XGBoost performed best, achieving the lowest validation Mean Absolute Error.
+
+The final selected model was:
 
 ```text
-0.987
+XGBoost Regressor
+```
+
+with a validation MAE of:
+
+```text
+57.40
+```
+
+---
+
+## Areas for Improvement
+
+Future improvements could include:
+
+* Modelling claim frequency and claim severity separately.
+* Training the severity model only on policyholders with non-zero claims.
+* Testing a Gamma GLM for positive claim severity.
+* Performing a wider grid search over multiple hyperparameters.
+* Tuning the Tweedie power parameter.
+* Applying more advanced feature engineering.
+* Testing additional models such as LightGBM or CatBoost.
+* Evaluating models using business-based insurance pricing metrics.
+* Comparing predicted pure premiums against actual claim costs.
+* Performing model interpretation using feature importance or SHAP values.
+
+---
+
+## Technologies Used
+
+The notebook uses the following Python libraries:
+
+```python
+numpy
+pandas
+matplotlib
+seaborn
+scikit-learn
+xgboost
+```
+
+The main machine learning tools include:
+
+```python
+RandomForestRegressor
+PoissonRegressor
+TweedieRegressor
+XGBRegressor
+Lasso
+SelectFromModel
+MinMaxScaler
+LabelEncoder
+OneHotEncoder
+train_test_split
+cross_val_score
+mean_absolute_error
+```
+
+---
+
+## How to Run the Notebook
+
+1. Install the required Python packages.
+2. Open the notebook in Jupyter Notebook or JupyterLab.
+3. Load the `MTPLfreq` and `MTPLsev` datasets.
+4. Run the cells from top to bottom.
+5. Review the exploratory analysis, feature selection, model training, and final MAE results.
+
+Required packages:
+
+```python
+numpy
+pandas
+matplotlib
+seaborn
+scikit-learn
+xgboost
+```
+
+---
+
+## Project Summary
+
+This notebook provides a complete insurance data science workflow for predicting claim amounts using motor insurance data.
+
+It compares actuarial-style Generalised Linear Models with machine learning models and finds that XGBoost gives the best validation performance.
+
+The strongest model in the notebook was:
+
+```text
+XGBoost Regressor
+```
+
+with a Mean Absolute Error of:
+
+```text
+57.40
+```
+
+```
+```
+
